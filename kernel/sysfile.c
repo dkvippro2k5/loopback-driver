@@ -16,6 +16,18 @@
 #include "file.h"
 #include "fcntl.h"
 
+
+//sysfile.c gọi trực tiếp netread() / netwrite()
+// Compiler cần biết prototype của 2 hàm này
+
+// khai báo ở đầu sysfile.c
+extern int netread(int minor, uint64 buf, int n);
+extern int netwrite(int minor, uint64 buf, int n);
+
+
+
+
+
 // Fetch the nth word-sized system call argument as a file descriptor
 // and return both the descriptor and the corresponding struct file.
 static int
@@ -65,33 +77,57 @@ sys_dup(void)
   return fd;
 }
 
+
 uint64
 sys_read(void)
 {
-  struct file *f;
-  int n;
-  uint64 p;
+    struct file *f;
+    int n;
+    uint64 p;
 
-  argaddr(1, &p);
-  argint(2, &n);
-  if(argfd(0, 0, &f) < 0)
-    return -1;
-  return fileread(f, p, n);
+    // Lấy các tham số syscall
+    if(argfd(0, 0, &f) < 0)
+        return -1;
+    argaddr(1, &p);
+    argint(2, &n);
+
+    // Trong kernel/sysfile.c -> hàm sys_read
+
+    if(f->type == FD_DEVICE){
+        // Kiểm tra tính hợp lệ của major number
+        if(f->major < 0 || f->major >= NDEV || !devsw[f->major].read)
+            return -1;
+    
+        // SỬA SỐ 0 THÀNH SỐ 1
+        // 1 nghĩa là: đích đến (p) nằm ở User Space -> Driver sẽ dùng copyout
+        return devsw[f->major].read(1, p, n);
+    }
+
+    return fileread(f, p, n); // p là uint64
 }
 
 uint64
 sys_write(void)
 {
-  struct file *f;
-  int n;
-  uint64 p;
-  
-  argaddr(1, &p);
-  argint(2, &n);
-  if(argfd(0, 0, &f) < 0)
-    return -1;
+    struct file *f;
+    int n;
+    uint64 p;
 
-  return filewrite(f, p, n);
+    if(argfd(0, 0, &f) < 0)
+        return -1;
+    argaddr(1, &p);
+    argint(2, &n);
+
+    if(f->type == FD_DEVICE){
+        // Kiểm tra an toàn cho major number
+        if(f->major < 0 || f->major >= NDEV || !devsw[f->major].write)
+            return -1;
+
+        // QUAN TRỌNG: Truyền số 1 (User Source)
+        return devsw[f->major].write(1, p, n); 
+    }
+
+    return filewrite(f, p, n);
 }
 
 uint64
@@ -503,3 +539,5 @@ sys_pipe(void)
   }
   return 0;
 }
+
+

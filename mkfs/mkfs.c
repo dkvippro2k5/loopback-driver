@@ -126,6 +126,40 @@ main(int argc, char *argv[])
   de.inum = xshort(rootino);
   strcpy(de.name, "..");
   iappend(rootino, &de, sizeof(de));
+  
+  
+  // --------------------------------------------------------------
+  // TẠO DEVICE NODE CHO /dev/net
+  // Activity 1: Automating device creation in mkfs
+  // --------------------------------------------------------------
+  {
+      struct dinode netdin;
+      
+      // 1. Cấp phát inode với kiểu T_DEVICE (Quan trọng!)
+      inum = ialloc(T_DEVICE); 
+
+      // 2. Đọc inode vừa cấp phát để chỉnh sửa
+      rinode(inum, &netdin);
+
+      // 3. Thiết lập Major = 2 (Net), Minor = 1
+      netdin.major = xshort(2); 
+      netdin.minor = xshort(1);
+      netdin.nlink = xshort(1); // Số lượng liên kết
+
+      // 4. Ghi lại inode vào đĩa
+      winode(inum, &netdin);
+
+      // 5. Tạo tên file "net" trong thư mục gốc
+      bzero(&de, sizeof(de));
+      de.inum = xshort(inum);
+      strncpy(de.name, "net", DIRSIZ);
+      iappend(rootino, &de, sizeof(de));
+      
+      printf("mkfs: created /dev/net (major 2, minor 1)\n");
+  }
+  
+  // (Nếu bạn muốn tự động tạo cả console, có thể thêm code tương tự với Major 1 ở đây)
+  // --------------------------------------------------------------
 
   for(i = 2; i < argc; i++){
     // get rid of "user/"

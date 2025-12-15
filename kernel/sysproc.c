@@ -7,6 +7,8 @@
 #include "proc.h"
 #include "vm.h"
 
+extern struct proc proc[NPROC];
+
 uint64
 sys_exit(void)
 {
@@ -107,3 +109,70 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+
+
+
+// syscall handler
+uint64
+sys_hello(void)
+{
+  struct proc *p = myproc();
+  printf("I'm kernel\n");
+  printf("kernel: hello() called by pid %d (running in kernel)\n", p->pid);
+  return 0;
+}
+
+// syscall: allocate kernel memory
+uint64
+sys_alloc(void)
+{
+    char *mem = kalloc(); // cấp phát 1 trang (4096 bytes)
+    if(mem == 0){
+        printf("kernel: alloc() failed - out of memory\n");
+        return -1;
+    }
+
+    printf("kernel: alloc() allocated memory at %p\n", mem);
+    return (uint64)mem; // trả địa chỉ vùng nhớ về user (chỉ để in, không dùng)
+}
+
+uint64
+sys_ps(void)
+{
+    struct proc *p;
+    printf("PID\tSTATE\t\tNAME\n");
+    for(p=proc; p<&proc[NPROC]; p++){
+        if(p->state != UNUSED) {
+          printf("%d\t", p->pid);
+          switch(p->state){
+            case SLEEPING: printf("SLEEPING\t"); break;
+            case RUNNING: printf("RUNNING\t"); break;
+            case RUNNABLE: printf("RUNNABLE\t"); break;
+            default: printf("OTHER\t"); break;
+          }
+          printf("%s\n", p-> name);
+        }
+    }
+    return 0;
+}
+
+uint64
+sys_sleep(void)
+{
+  int n;
+  uint ticks0;
+
+  argint(0, &n);
+  acquire(&tickslock);
+  ticks0 = ticks;
+  while(ticks - ticks0 < n){
+    if(myproc()->killed){
+      release(&tickslock);
+      return -1;
+    }
+    sleep(&ticks, &tickslock);
+  }
+  release(&tickslock);
+  return 0;
+}
+

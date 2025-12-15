@@ -12,4 +12,5 @@
 #define FSSIZE       2000  // size of file system in blocks
 #define MAXPATH      128   // maximum file path name
 #define USERSTACK    1     // user stack pages
-
+#define NET          3     //dat major number cho /dev/net giup kernel biet file descriptor 
+   // Số định danh cho thiết bị mạng ảo

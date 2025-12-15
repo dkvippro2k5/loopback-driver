@@ -14,6 +14,20 @@
 #include "proc.h"
 
 struct devsw devsw[NDEV];
+
+//them ngay sau devsw de dam bao syscall read()/ write() goi dung driver
+extern int netread(int, uint64, int);
+extern int netwrite(int, uint64, int);
+
+void
+devinit(void)
+{
+    // các device đã có...
+    devsw[NET].read = netread;
+    devsw[NET].write = netwrite;
+}
+
+
 struct {
   struct spinlock lock;
   struct file file[NFILE];
@@ -23,6 +37,11 @@ void
 fileinit(void)
 {
   initlock(&ftable.lock, "ftable");
+  
+  // Đăng ký driver mạng
+  devsw[NET_MAJOR].read = netread;
+  devsw[NET_MAJOR].write = netwrite;
+  
 }
 
 // Allocate a file structure.
